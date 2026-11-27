@@ -28,7 +28,7 @@ The app includes an anonymized starter electricity bill and a sample seasonal ra
 - **Power sources:** Separate grid-powered, off-grid solar, and mixed/unallocated loads. Solar items have a panel icon and green background.
 - **Billing periods:** View a saved utility billing interval or usage since the current billing period began. Entries outside the selected period are hidden.
 - **EV charging cost:** The estimate uses the selected period’s grid-only base energy cost in the **EV Charging** location, multiplied by 1.5 to account for additional charges.
-- **Summary:** See grid kWh, solar kWh, average grid kWh/day (excluding solar and mixed loads), estimated grid cost, and estimated savings from solar. Grid cost and solar savings use the same 1.5× multiplier. The daily grid average has a dark card, grid cost a muted red card, and solar totals green cards.
+- **Summary:** See grid kWh, solar kWh, average grid kWh/day (excluding solar and mixed loads), estimated grid cost, and estimated savings from solar. Grid cost and solar savings use the same 1.5× multiplier. The six Cobalt & Citrus summary boxes sit above two interactive views. Room tiles compare locations by grid kWh or base grid cost. The source diagram traces grid, off-grid solar, and mixed loads to locations. Select a room to inspect its devices in either view.
 - **Backups:** Export and restore validated JSON files containing records, locations, rates, and settings.
 
 On phones, the inventory uses compact rows with labeled power, energy, and value fields. A **Backup / login** navigation control opens backup tools and, on the PHP version, sign-in or sign-out.
