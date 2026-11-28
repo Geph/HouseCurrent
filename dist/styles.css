@@ -42,3 +42,146 @@ tr.solar-device>td{background:#f0f7e9;border-bottom-color:#dfead5}
 
 .kpi.ev-cost{background:#f2eafb;border-color:#e0d1ef}.kpi.ev-cost .kpi-value{color:#603887}.kpi.ev-cost .kpi-top,.kpi.ev-cost .kpi-top svg,.kpi.ev-cost small{color:#6b5081}
 @media(min-width:1001px){.device-kpis{gap:10px}.device-kpis .kpi{min-width:0;padding-inline:clamp(10px,1.1vw,17px)}.device-kpis .kpi-top{gap:4px}.device-kpis .kpi-top svg{flex-shrink:0}.device-kpis .kpi-value{font-size:clamp(22px,2.1vw,29px)}}
+
+/* Cobalt & Citrus */
+:root {
+  --ink:#202738; --muted:#58606b; --green:#233d92; --mint:#e4eaf9;
+  --paper:#fff8e8; --line:#d9d1bd; --nav:#233d92; --gold:#db923d;
+  font-family:"Avenir Next",system-ui,sans-serif;
+}
+.app-shell {display:block}
+.sidebar {
+  position:static; width:100%; min-width:0; padding:12px clamp(14px,3vw,46px);
+  flex-direction:row; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px;
+  background:var(--nav); color:#fff9e6;
+}
+.sidebar .brand {font-size:25px; gap:8px; justify-content:flex-start; line-height:1}
+.sidebar .brand>span:last-child {display:block}
+.brand-icon {background:#dbe68b; color:var(--nav); height:32px; width:31px; border-radius:4px}
+.sidebar .brand-sub {color:#e2e8ff; font-size:9px; letter-spacing:1px}
+.sidebar>.brand+nav {margin:0; flex-direction:row; flex-wrap:wrap; align-items:center; gap:4px}
+.sidebar nav a,.sidebar .mobile-tools {padding:9px 10px; min-height:38px; color:#f2f1ff; gap:6px; border-radius:3px; background:transparent}
+.sidebar nav a.active {color:white; box-shadow:inset 0 -2px #dbe68b}
+.sidebar nav :is(a,button):hover {background:#354fa2}
+.sidebar nav a>span:first-of-type,.sidebar .mobile-tools,.sidebar .mobile-tools span {display:inline-flex}
+.sidebar nav a>span+span {display:none}
+.sidebar-bottom {display:block; padding:0; margin:0}
+.sidebar-bottom>:not(.sidebar-status) {display:none}
+.sidebar-status {color:#fff6d9; margin:0; font-size:11px}
+.sidebar-status i {background:#dbe68b}
+main {width:100%; margin:0}
+.content {max-width:1330px; padding:clamp(18px,3vw,38px) clamp(14px,3vw,44px); margin:auto}
+h1,h2,h3,.kpi-value,.brand {font-family:"Avenir Next",system-ui,sans-serif}
+h1 {font-size:clamp(29px,3.9vw,48px); letter-spacing:-.055em; margin-bottom:0}
+.eyebrow:empty {display:none}
+.page-heading {align-items:center; margin-bottom:15px}
+.heading-actions {max-width:100%}
+.heading-actions .period-bar {margin:0; max-width:100%; flex-wrap:wrap; gap:8px; padding:8px 12px; background:var(--paper)}
+.period-bar select {min-width:0; max-width:100%}
+.device-kpis {grid-template-columns:repeat(6,minmax(0,1fr)); gap:7px}
+.device-kpis .kpi {
+  --tile:#233d92; --text:#fff9e6; border:0; border-top:3px solid color-mix(in srgb,var(--text) 42%,transparent);
+  padding:14px clamp(9px,1.2vw,17px); min-width:0; min-height:140px; border-radius:4px; background:var(--tile); color:var(--text);
+}
+.device-kpis .kpi:nth-child(n+2) {--text:#242c36}
+.device-kpis .kpi:nth-child(2) {--tile:#dbe68b}
+.device-kpis .kpi:nth-child(3) {--tile:#c1cdea}
+.device-kpis .kpi:nth-child(4) {--tile:#ffcca1}
+.device-kpis .kpi:nth-child(5) {--tile:#edaeaa}
+.device-kpis .kpi:nth-child(6) {--tile:#b7d9b8}
+.device-kpis .kpi :is(.kpi-top,.kpi-value,small),.device-kpis .kpi :is(.kpi-top svg,.kpi-value span) {color:var(--text)}
+.device-kpis .kpi-top {flex-direction:column-reverse; align-items:flex-start; gap:5px; margin-bottom:9px; font-size:12px; font-weight:650}
+.device-kpis .kpi-value {font-size:clamp(25px,2.6vw,38px); overflow-wrap:anywhere; letter-spacing:-.055em; line-height:1.12}
+.device-kpis .kpi-value span {white-space:nowrap; display:inline-block; font-size:11px}
+.device-kpis .kpi small {font-size:11px; line-height:1.35}
+.inventory-actions {display:flex; gap:6px; flex-wrap:wrap}
+.inventory-header {margin-bottom:14px}
+.card {border-color:var(--line); border-radius:7px; background:#fffdf5}
+.btn.primary,.btn[data-action=rooms] {background:#233d92; border-color:#233d92; color:white}
+button:focus-visible,a:focus-visible,select:focus-visible {outline:3px solid #4889ca; outline-offset:2px}
+#energy-explorer {margin:0 0 25px}
+.chart-switch,.chart-options {display:inline-flex; gap:3px; padding:3px; border-radius:5px; background:#eee9da}
+.chart-switch {margin-bottom:13px}
+.chart-switch button,.chart-options button,.source-board button {background:transparent; color:inherit; font:inherit; border:0; border-radius:3px; padding:8px 12px; font-weight:600}
+.chart-switch button[aria-pressed=true],.chart-options button[aria-pressed=true] {color:white; background:#233d92}
+.chart-options button {font-size:12px; padding:5px 8px}
+.chart-layout {display:grid; grid-template-columns:minmax(0,2fr) minmax(170px,.8fr); align-items:start; gap:clamp(12px,2vw,24px)}
+.chart-head {display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; min-height:34px; margin-bottom:8px}
+.chart-head h2 {font-size:20px; margin:0}
+.room-prints {position:relative; height:clamp(225px,23vw,300px); border:2px solid #2d3650; border-radius:5px; background:#2d3650; overflow:hidden}
+.room-print {
+  position:absolute; min-width:0; min-height:0; overflow:hidden; display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,1fr) auto; gap:2px;
+  padding:3px 6px; border:1px solid #2d3650; background-color:var(--cloth); text-align:left; color:#152431;
+}
+.room-print.pattern-0 {--cloth:#f6a471; background-image:repeating-radial-gradient(circle at 0 100%,transparent 0 13px,#a46d59 14px 17px,transparent 18px 25px)}
+.room-print.pattern-1 {--cloth:#cfdf85; background-image:repeating-linear-gradient(135deg,transparent 0 10px,#98a95d 11px 15px,transparent 16px 23px)}
+.room-print.pattern-2 {--cloth:#b0c9ec; background-image:radial-gradient(#788fb2 1.5px,transparent 2px); background-size:9px 9px}
+.room-print.pattern-3 {--cloth:#ebbacb; background-image:repeating-radial-gradient(circle at 100% 0,transparent 0 6px,#bb91a3 7px 9px,transparent 10px 14px)}
+.room-print[aria-pressed=true] {box-shadow:inset 0 0 0 3px #233750}
+.room-print:focus-visible {outline-offset:-5px}
+.room-print span,.room-print small {background:var(--cloth); line-height:1.15}
+.room-print span {place-self:start; max-width:100%; max-height:100%; font-size:clamp(14px,1.8vw,23px); font-weight:750; letter-spacing:-.04em; overflow:hidden; white-space:normal; overflow-wrap:anywhere}
+.room-print small {place-self:end; max-width:100%; overflow:hidden; text-overflow:ellipsis; font-size:12px; white-space:nowrap}
+.chart-caption,.chart-empty {color:var(--muted); font-size:12px; margin:8px 0}
+.chart-empty {border:1px dashed var(--line); border-radius:5px; padding:18px}
+.chart-detail {min-width:0; border-left:1px solid var(--line); padding-left:16px}
+.chart-detail label {display:block; font-size:11px; letter-spacing:.08em; text-transform:uppercase; color:var(--muted)}
+.chart-detail select {display:block; max-width:100%; font-size:20px; font-weight:700; color:var(--ink); border:0; margin:3px 0 8px; background:var(--paper)}
+.room-value {display:block; font-size:clamp(23px,3vw,38px); line-height:1.12; letter-spacing:-.045em}
+.chart-detail small {display:block; color:var(--muted); font-size:12px}
+.chart-detail ul {list-style:none; padding:0; margin:10px 0 0; max-height:240px; overflow:auto}
+.chart-detail li {display:flex; justify-content:space-between; align-items:center; gap:8px; padding:7px 0; border-top:1px solid var(--line); font-size:13px}
+.chart-detail li span {overflow-wrap:anywhere; min-width:0}
+.chart-detail li b {white-space:nowrap}
+.source-board {min-width:0; color:#faf7e9; background:#1c294f; border-radius:6px; padding:12px}
+.source-board :is(.chart-caption,small) {color:#c0cbe1}
+.source-board .chart-head button,.chart-pager button {border:1px solid #7181a8; font-size:12px}
+.source-board button[aria-pressed=true] {background:#35436b}
+.source-board .chart-head button[aria-pressed=true] {background:#f5f4e8; color:#1c294f}
+.route-grid {display:grid; grid-template-rows:minmax(0,1fr); grid-template-columns:minmax(72px,.8fr) minmax(40px,2fr) minmax(88px,1fr); align-items:stretch; height:var(--route-height)}
+.route-grid svg {width:100%; height:var(--route-height); overflow:visible}
+.route-grid path {fill:none; vector-effect:non-scaling-stroke}
+.route-stations,.route-stops {display:grid; min-width:0; align-items:center}
+.route-stations {grid-template-rows:repeat(3,minmax(0,1fr))}
+.route-grid button {width:100%; min-width:0; padding:4px 6px; text-align:left; font-size:13px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; border-radius:0}
+.route-grid small {display:block; font-weight:400}
+.chart-station.grid,.chart-route.grid {--route:#a6c7ff}
+.chart-station.solar,.chart-route.solar {--route:#e1ef87}
+.chart-station.mixed,.chart-route.mixed {--route:#ffa97e}
+.route-grid .chart-station {border-right:3px solid var(--route)}
+.route-grid .chart-stop {border-left:2px solid #91a0c1}
+.chart-route {stroke:var(--route)}
+.chart-route.dim {opacity:.12}
+.route-pulse {stroke:white; stroke-width:2; stroke-dasharray:5 110; opacity:0}
+.chart-pager {display:flex; justify-content:space-between; align-items:center; gap:5px; font-size:12px; flex-wrap:wrap; margin-top:10px}
+@media(prefers-reduced-motion:no-preference){
+  .trace-routes .route-pulse {animation:trace-route .65s ease-in-out}
+  @keyframes trace-route {0%{stroke-dashoffset:8;opacity:0}20%,80%{opacity:1}100%{stroke-dashoffset:-105;opacity:0}}
+}
+@media(max-width:850px){
+  .sidebar-bottom {display:none}
+  .device-kpis {grid-template-columns:repeat(3,minmax(0,1fr))}
+  .device-kpis .kpi {min-height:110px}
+}
+@media(max-width:650px){
+  .sidebar {gap:9px}
+  .sidebar nav {width:100%; justify-content:space-between}
+  .sidebar nav a,.sidebar .mobile-tools {padding:6px 4px; font-size:11px}
+  .sidebar nav svg,.sidebar .mobile-tools svg {width:14px; height:14px}
+  .sidebar .mobile-tools span {font-size:11px}
+  .page-heading {align-items:flex-start; flex-direction:column}
+  .chart-layout {grid-template-columns:minmax(0,1fr)}
+  .chart-detail {border:0; border-top:1px solid var(--line); padding:9px 0 0}
+  .chart-detail ul {max-height:180px}
+  .chart-station.mixed {white-space:normal; font-size:12px}
+  .device-kpis {gap:5px}
+  .device-kpis .kpi {padding:9px}
+  .device-kpis .kpi-top {margin-bottom:6px}
+  .device-kpis .kpi-top svg {display:none}
+  .period-bar .badge {display:none}
+}
+@media(max-width:430px){
+  .device-kpis {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .route-grid {grid-template-columns:minmax(74px,1fr) minmax(32px,.8fr) minmax(88px,1.1fr)}
+  .source-board {padding:10px 7px}
+}

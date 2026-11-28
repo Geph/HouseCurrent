@@ -74,7 +74,178 @@ function deviceTable(items,compact=false){
     previousRoom=key
     return `${newRoom?`<tr class="location-heading" style="--room-color:${roomColor}"><th scope="rowgroup"><button type="button" class="location-toggle" data-location-toggle="${esc(key)}" aria-expanded="${!collapsedLocations.has(key)}"><span class="room-dot" style="background:${roomColor}" aria-hidden="true"></span>${esc(room)} <span class="badge gray">${total.count}</span></button></th><th class="right room-total">${fmt(total.gridKwh*1000/(dates(period.start,period.end).length*24),1)} W<small>Avg. grid draw</small></th><th class="right room-total">${fmt(total.gridKwh)} kWh<small>${filter?'Shown grid energy':'Grid energy'}</small></th><th class="right room-total">${money((total.gridLow+total.gridHigh)/2)}<small>Base grid cost</small>${total.mixedKwh?`<small>${fmt(total.mixedKwh)} kWh unallocated</small>`:''}</th>${canManage?'<th aria-label="Location actions"></th>':''}</tr>`:''}<tr data-location-row="${esc(key)}" ${!compact&&collapsedLocations.has(key)?'hidden':''} class="${x.d.source==='solar'?'solar-device':''}"><td><div class="icon-cell"><span class="device-icon" role="img" aria-label="${sourceLabel}" title="${sourceLabel}">${icon(x.d.source==='solar'?'solarPanel':'devices')}</span><div><strong>${esc(x.d.name)}</strong><small class="device-details"><span class="method-label ${oneTime?'one-time':''}">${oneTime?'One-Time':x.measured?'Metered':'Est. Continual'}</span>${x.d.mode==='event'?' · '+dateLabel(x.d.start,true)+' → '+dateLabel(x.d.end,true):scheduleLabel(x.d)?' · '+esc(scheduleLabel(x.d)):''}</small>${x.excluded?'<small>Partial readings excluded</small>':''}</div></div></td><td class="right" data-label="Power"><strong>${x.d.watts==null?'—':fmt(x.d.watts,2)+' W'}</strong>${x.d.mode==='schedule'&&x.d.idleWatts?`<small>${fmt(x.d.idleWatts,2)} W standby</small>`:''}</td><td class="right" data-label="Energy"><strong>${fmt(x.kwh)} kWh</strong></td><td class="right" data-label="${x.d.source==='solar'?'Saved':'Grid cost'}"><strong>${x.d.source==='grid'?money((x.low+x.high)/2):x.d.source==='solar'?priceRange(x.low,x.high):'—'}</strong>${x.d.source==='solar'?`<small>Solar savings</small>`:''}</td>${!canManage?'':`<td class="right"><div class="row-actions">${x.measured?`<button class="text-button" data-action="device-history" data-id="${esc(x.d.id)}">Readings</button>`:''}<button class="text-button" data-action="edit-device" data-id="${esc(x.d.id)}">Edit</button><button class="text-button delete-inline" data-action="delete-device" data-id="${esc(x.d.id)}">Remove</button></div></td>`}</tr>`}).join('')}</tbody></table></div>`}
 function billContext(){const b=periodBill(),solar=solarSummary(state,period.start,period.end);if(!b&&!solar.intervals.length)return '';return `<section class="bill-context" aria-label="Billing summary"><div><strong>${b?'Utility bill':'Solar meter'}</strong><small>${dateLabel(period.start)} – ${dateLabel(period.end,true)}</small></div>${b?`<div><small>Billed grid electricity</small><strong>${fmt(b.kwh)} kWh</strong></div><div><small>Base energy charges</small><strong>${b.energy==null?'—':money(b.energy)}</strong></div>`:''}${solar.intervals.length?`<div><small>Solar meter output</small><strong>${fmt(solar.measured)} kWh</strong></div>`:''}${b?'<a class="text-button" href="#bills">View bill ↗</a>':''}</section>`}
-function devices(){const s=summary(),ev=roomUsage(s.grid).get(roomKey('EV Charging')),evCost=ev?(ev.gridLow+ev.gridHigh)/2*COST_MULTIPLIER:0,visible=periodItems(s.items,period.start,period.end),items=visible.filter(x=>(x.d.name+' '+x.d.room).toLowerCase().includes(filter.toLowerCase()));return heading('YOUR ENERGY INVENTORY','Know what’s using the power.','',button('Add device','add-device',true)+button('One-time use','add-event')+button('Locations','rooms'))+billContext()+`<div class="kpis device-kpis">${kpi('Grid energy used',fmt(s.kwh),'kWh','Tracked grid devices + one-time use','grid')}${kpi('Solar energy used',fmt(s.solarKwh),'kWh','Tracked solar devices + one-time use','solar','solar')}${kpi('Average daily grid use',fmt(s.averageKwhPerDay,2),'kWh/day',`Grid energy ÷ ${dates(period.start,period.end).length} days`,'devices','daily-grid')}${kpi('Estimated grid cost',money((s.low+s.high)/2*COST_MULTIPLIER),'','Base cost × 1.5 · excludes fixed fees','bills','grid-cost')}${kpi('EV charging cost',money(evCost),'','Grid EV Charging · base cost × 1.5','bills','ev-cost')}${kpi('Saved from solar',priceRange(s.solarLow*COST_MULTIPLIER,s.solarHigh*COST_MULTIPLIER),'','Estimated avoided base cost × 1.5','solar','solar')}</div><div class="card"><div class="section-row inventory-header"><h2>Device inventory <span class="badge gray">${visible.length}</span></h2>${periodBar()}</div>${state.devices.length?items.length?deviceTable(items):`<div class="no-data">${filter?'No devices match your search.':'No devices or one-time uses in this billing period.'}</div>`:emptyDevices()}</div>${s.items.some(x=>x.excluded)?'<div class="notice warning" style="margin-top:20px">Some measured entries only partly overlap these dates and are excluded. Select a period that includes each full interval.</div>':''}`}
+const chartSources = {grid:'Grid', solar:'Off-grid solar', mixed:'Mixed / unallocated'}
+const chartState = {view:'tiles', metric:'energy', source:'all', room:null, page:0}
+const roomsPerPage = 8
+let chartRooms = []
+
+function setChartRooms(items) {
+  const totals = roomUsage(items)
+  const locations = new Map(state.rooms.map((room, index) => [roomKey(room.name), {name:room.name, index}]))
+  const rooms = new Map()
+  for (const item of items) {
+    const key = roomKey(item.d.room)
+    if (!rooms.has(key)) {
+      const location = locations.get(key)
+      const total = totals.get(key)
+      rooms.set(key, {
+        key, name:location?.name || item.d.room || 'Unassigned location',
+        pattern:(location?.index ?? locations.size) % 4, items:[],
+        grid:total.gridKwh, solar:total.solarKwh, mixed:total.mixedKwh,
+        all:total.kwh, cost:(total.gridLow + total.gridHigh) / 2
+      })
+    }
+    rooms.get(key).items.push(item)
+  }
+  chartRooms = [...rooms.values()].sort((a,b) => b.grid - a.grid || b.all - a.all || a.name.localeCompare(b.name))
+  const selected = chartRooms.findIndex(room => room.key === chartState.room)
+  if (selected < 0) chartState.room = chartRooms[0]?.key ?? null
+  chartState.page = Math.floor(Math.max(0,selected) / roomsPerPage)
+}
+
+function chartButton(control, value, label, pressed) {
+  return `<button type="button" data-chart-control="${control}" data-value="${esc(value)}" aria-pressed="${pressed}">${esc(label)}</button>`
+}
+
+// Bisect the longer side near half the total weight. Each leaf keeps its share of the full area.
+function tilePositions(entries, x=0, y=0, w=100, h=100) {
+  if (entries.length < 2) return entries.map(entry => ({...entry,x,y,w,h}))
+  const total = entries.reduce((sum, entry) => sum + entry.weight, 0)
+  let cut = 1, weight = entries[0].weight
+  while (cut < entries.length - 1 && Math.abs(weight + entries[cut].weight - total/2) < Math.abs(weight - total/2)) {
+    weight += entries[cut++].weight
+  }
+  const fraction = weight / total
+  const first = entries.slice(0,cut), rest = entries.slice(cut)
+  if (w * 2 >= h) {
+    const split = w * fraction
+    return [...tilePositions(first,x,y,split,h), ...tilePositions(rest,x+split,y,w-split,h)]
+  }
+  const split = h * fraction
+  return [...tilePositions(first,x,y,w,split), ...tilePositions(rest,x,y+split,w,h-split)]
+}
+
+function roomTiles() {
+  const cost = chartState.metric === 'cost'
+  const entries = chartRooms.map(room => ({room, weight:cost ? room.cost : room.grid}))
+    .filter(entry => entry.weight > 0).sort((a,b) => b.weight - a.weight)
+  const tiles = tilePositions(entries).map(({room,weight,x,y,w,h}) => {
+    const value = cost ? money(weight) : fmt(weight) + ' kWh'
+    return `<button type="button" class="room-print pattern-${room.pattern}" data-chart-control="room" data-value="${esc(room.key)}" aria-pressed="${room.key === chartState.room}" aria-label="${esc(room.name)} · ${value}" title="${esc(room.name)} · ${value}" style="left:${x}%;top:${y}%;width:${w}%;height:${h}%"><span>${esc(room.name)}</span><small>${value}</small></button>`
+  }).join('')
+  return `<div><div class="chart-head"><h2>Grid use by room</h2><div class="chart-options" role="group" aria-label="Tile area">${chartButton('metric','energy','Grid kWh',!cost)}${chartButton('metric','cost','Base $',cost)}</div></div>
+    ${tiles ? `<div class="room-prints">${tiles}</div><p class="chart-caption">Tile area shows each room’s share of ${cost ? 'base grid cost' : 'tracked grid energy'}.</p>` : `<p class="chart-empty">No ${cost ? 'base grid cost' : 'grid energy'} in this period.</p>`}</div>`
+}
+
+function sourceDiagram() {
+  const start = chartState.page * roomsPerPage
+  const rooms = chartRooms.slice(start,start + roomsPerPage)
+  const height = Math.max(3,rooms.length) * 48
+  const maxEnergy = Math.max(1,...chartRooms.map(room => room.all))
+  const sources = Object.keys(chartSources)
+  const lines = [], stations = []
+  sources.forEach((source, i) => {
+    const kwh = chartRooms.reduce((sum, room) => sum + room[source], 0)
+    const active = chartState.source === 'all' || chartState.source === source
+    stations.push(`<button type="button" class="chart-station ${source}" data-chart-control="source" data-value="${source}" aria-pressed="${chartState.source === source}">${chartSources[source]}<small>${fmt(kwh)} kWh</small></button>`)
+    rooms.forEach((room,j) => {
+      if (!room[source]) return
+      const y1 = height * (i + .5) / sources.length, y2 = height * (j + .5) / rooms.length
+      const d = `M0 ${y1} H10 C40 ${y1} 60 ${y2} 90 ${y2} H100`
+      lines.push(`<path class="chart-route ${source}${active ? '' : ' dim'}" d="${d}" stroke-width="${1+13*room[source]/maxEnergy}"/>`)
+      if (active) lines.push(`<path class="route-pulse" d="${d}" pathLength="100"/>`)
+    })
+  })
+  const stops = rooms.map(room => `<button type="button" class="chart-stop" data-chart-control="room" data-value="${esc(room.key)}" aria-pressed="${chartState.room === room.key}">${esc(room.name)}<small>${fmt(room[chartState.source])} kWh</small></button>`).join('')
+  const pageCount = Math.ceil(chartRooms.length/roomsPerPage)
+  const pager = pageCount > 1 ? `<div class="chart-pager"><button type="button" data-chart-control="page" data-value="-1" ${start===0?'disabled':''}>Previous</button><span>Rooms ${start+1}–${start+rooms.length} of ${chartRooms.length}</span><button type="button" data-chart-control="page" data-value="1" ${chartState.page+1===pageCount?'disabled':''}>Next</button></div>` : ''
+  return `<div class="source-board"><div class="chart-head"><h2>Household connections</h2>${chartButton('source','all','All sources',chartState.source==='all')}</div>
+    <div class="route-grid" style="--route-height:${height}px"><div class="route-stations">${stations.join('')}</div><svg aria-hidden="true" viewBox="0 0 100 ${height}" preserveAspectRatio="none">${lines.join('')}</svg><div class="route-stops" style="grid-template-rows:repeat(${rooms.length},minmax(0,1fr))">${stops}</div></div>
+    ${pager}<p class="chart-caption">Line width shows tracked kWh from each source to each room.</p></div>`
+}
+
+function chartDetail(room) {
+  const tiles = chartState.view === 'tiles', cost = tiles && chartState.metric === 'cost'
+  const value = cost ? money(room.cost) : fmt(tiles ? room.grid : room[chartState.source]) + ' kWh'
+  const label = tiles ? (cost ? 'Base grid cost' : 'Tracked grid energy') : chartSources[chartState.source] || 'All tracked sources'
+  const options = chartRooms.map(r => `<option value="${esc(r.key)}" ${r.key===room.key?'selected':''}>${esc(r.name)}</option>`).join('')
+  const devices = room.items.map(x => {
+    const method = x.measured ? 'Metered' : x.d.mode==='event' && x.d.inputMode!=='continuous' ? 'One-Time' : 'Est. Continual'
+    return `<li><span>${esc(x.d.name)}<small>${method} · ${chartSources[x.d.source]}</small></span><b>${fmt(x.kwh)} kWh</b></li>`
+  }).join('')
+  return `<aside class="chart-detail"><label for="chart-room">Selected room</label><select id="chart-room">${options}</select><strong class="room-value">${value}</strong><small>${label}</small><ul>${devices}</ul></aside>`
+}
+
+function explorer() {
+  const tiles = chartState.view === 'tiles'
+  const room = chartRooms.find(r => r.key === chartState.room)
+  return `<section id="energy-explorer" aria-label="Energy by room and source"><div class="chart-switch" role="group" aria-label="Energy visualization">${chartButton('view','tiles','Room tiles',tiles)}${chartButton('view','sources','Source diagram',!tiles)}</div>
+    ${room ? `<div class="chart-layout">${tiles ? roomTiles() : sourceDiagram()}${chartDetail(room)}</div>` : '<p class="chart-empty">No tracked energy entries for this period.</p>'}</section>`
+}
+
+function updateExplorer(control,value) {
+  const old = $('#energy-explorer')
+  const previous = new Map([...old.querySelectorAll('.room-print')].map(el => [el.dataset.value,el.getBoundingClientRect()]))
+  if (control === 'page') {
+    chartState.page += Number(value)
+    chartState.room = chartRooms[chartState.page * roomsPerPage].key
+  } else {
+    chartState[control] = value
+    if (control === 'room') chartState.page = Math.floor(chartRooms.findIndex(room => room.key===value)/roomsPerPage)
+  }
+  old.outerHTML = explorer()
+  const next = $('#energy-explorer')
+  const target = [...next.querySelectorAll('[data-chart-control]')].find(b => b.dataset.chartControl===control && b.dataset.value===value && !b.disabled)
+  const focusTarget = target || $('#chart-room') || next.querySelector('button')
+  focusTarget.focus({preventScroll:true})
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  if (control === 'metric') for (const el of next.querySelectorAll('.room-print')) {
+    const from = previous.get(el.dataset.value), to = el.getBoundingClientRect()
+    if (from && to.width && to.height) el.animate([
+      {transformOrigin:'0 0',transform:`translate(${from.x-to.x}px,${from.y-to.y}px) scale(${from.width/to.width},${from.height/to.height})`},
+      {transformOrigin:'0 0',transform:'none'}
+    ],{duration:400,easing:'ease-out'})
+  }
+  if (control==='source' || control==='view' || control==='page') next.classList.add('trace-routes')
+}
+
+document.addEventListener('click', e => {
+  const button = e.target.closest('#energy-explorer [data-chart-control]')
+  if (button) updateExplorer(button.dataset.chartControl,button.dataset.value)
+})
+document.addEventListener('change', e => {
+  if (e.target.id === 'chart-room') {
+    updateExplorer('room',e.target.value)
+    $('#chart-room').focus({preventScroll:true})
+  }
+})
+
+function devices() {
+  const s = summary()
+  const ev = roomUsage(s.grid).get(roomKey('EV Charging'))
+  const evCost = ev ? (ev.gridLow + ev.gridHigh)/2 * COST_MULTIPLIER : 0
+  const visible = periodItems(s.items,period.start,period.end)
+  const items = visible.filter(x => (x.d.name+' '+x.d.room).toLowerCase().includes(filter.toLowerCase()))
+  setChartRooms(visible)
+  const actions = button('Add device','add-device',true) + button('One-time use','add-event') + button('Locations','rooms')
+  let inventory = emptyDevices()
+  if (state.devices.length) {
+    const message = filter ? 'No devices match your search.' : 'No devices or one-time uses in this billing period.'
+    inventory = items.length ? deviceTable(items) : `<div class="no-data">${message}</div>`
+  }
+  const warning = s.items.some(x=>x.excluded) ? '<div class="notice warning" style="margin-top:20px">Some measured entries only partly overlap these dates and are excluded. Select a period that includes each full interval.</div>' : ''
+  return heading('','Household energy','',periodBar()) + `
+    <div class="kpis device-kpis">
+      ${kpi('Grid energy used',fmt(s.kwh),'kWh','Tracked grid devices + one-time use','grid')}
+      ${kpi('Solar energy used',fmt(s.solarKwh),'kWh','Tracked solar devices + one-time use','solar','solar')}
+      ${kpi('Average daily grid use',fmt(s.averageKwhPerDay,2),'kWh/day',`Grid energy ÷ ${dates(period.start,period.end).length} days`,'devices','daily-grid')}
+      ${kpi('Estimated grid cost',money((s.low+s.high)/2*COST_MULTIPLIER),'','Base cost × 1.5 · excludes fixed fees','bills','grid-cost')}
+      ${kpi('EV charging cost',money(evCost),'','Grid EV Charging · base cost × 1.5','bills','ev-cost')}
+      ${kpi('Saved from solar',priceRange(s.solarLow*COST_MULTIPLIER,s.solarHigh*COST_MULTIPLIER),'','Estimated avoided base cost × 1.5','solar','solar')}
+    </div>
+    ${billContext()}${explorer()}
+    <div class="card"><div class="section-row inventory-header"><h2>Device inventory <span class="badge gray">${visible.length}</span></h2><div class="inventory-actions">${actions}</div></div>${inventory}</div>${warning}`
+}
 function billDetail(b){return `<article class="card bill-card"><header><div><p class="eyebrow">${esc(b.provider||'Electric utility')} · ELECTRICITY ONLY</p><h2>${dateLabel(b.start)} – ${dateLabel(b.end,true)}</h2><p class="subtitle">${dates(b.start,b.end).length} days · ${b.statement?'Statement '+dateLabel(b.statement,true):'Manual bill entry'}</p></div><div class="row-actions"><button class="text-button" data-action="use-bill" data-id="${esc(b.id)}">View period ↗</button>${READ_ONLY?'':`<button class="text-button" data-action="edit-bill" data-id="${esc(b.id)}">Edit</button><button class="text-button delete-inline" data-action="delete-bill" data-id="${esc(b.id)}">Remove</button>`}</div></header><div class="bill-summary"><div><small>Grid electricity</small><strong>${fmt(b.kwh)} <small style="display:inline">kWh</small></strong></div><div><small>Electricity total</small><strong>${money(b.total)}</strong></div><div><small>On-peak share</small><strong>${b.kwh?fmt(b.peakKwh/b.kwh*100):0}%</strong></div></div>${b.segments?.length?`<div class="table-wrap"><table><thead><tr><th>Energy line item</th><th class="right">kWh</th><th class="right">$/kWh</th><th class="right">Billed charge</th></tr></thead><tbody>${b.segments.map(x=>`<tr><td>${esc(x.label)}</td><td class="right">${fmt(x.kwh,2)}</td><td class="right">${Number(x.rate).toFixed(5)}</td><td class="right">${money(x.charge)}</td></tr>`).join('')}</tbody></table></div>`:''}<div class="charge-row"><span>Base energy charges ${b.energy==null?'(not entered)':''}</span><strong>${b.energy==null?'—':money(b.energy)}</strong></div><div class="charge-row"><span>Other electricity charges, fees & tax</span><strong>${b.energy==null?'—':money(b.total-b.energy)}</strong></div><div class="charge-row total"><span>Total electricity service</span><span>${money(b.total)}</span></div><p class="source-note">${esc(b.note||'Entered manually. Read-to-read dates; the ending read date is excluded from interval calculations.')}</p></article>`}
 function billsView(){return heading('THE GROUND TRUTH','Start with the utility meter.','Your actual electricity bills anchor the picture. Device estimates fill in the detail.',button('Add electricity bill','add-bill',true))+`<div class="notice">Your supplied October 16 bill is already entered. It spans summer and winter rates. The $20.45 natural gas service and payment/balance details are excluded. ${READ_ONLY?'':'Future bills can be added manually.'}</div>${[...state.bills].sort((a,b)=>b.end.localeCompare(a.end)).map(billDetail).join('')||'<div class="card no-data">No utility bills yet.</div>'}`}
 function ratesView(){const r=state.rates;return heading('THE RULES BEHIND THE NUMBERS','Right time. Different rate.','RE-TOU rates from your supplied schedule, interpreted in household Mountain Time.',READ_ONLY?'':`<button class="btn" data-action="edit-rates">Edit rate settings</button>`)+`<div class="card"><div class="card-header"><div><h2>Seasonal electricity rates</h2><p>Base energy prices per kWh. Fees, riders, adjustments, and taxes are separate.</p></div><span class="badge gold">YOUR SUPPLIED SCHEDULE</span></div><div class="table-wrap"><table class="rate-table"><thead><tr><th>Time period</th><th>SUMMER · JUN 1 – SEP 30</th><th>WINTER · OCT 1 – MAY 31</th></tr></thead><tbody><tr><td><strong><i class="dot"></i>On-peak</strong><small>Monday–Friday, 5 pm–9 pm</small></td><td class="price">$${r.summerPeak.toFixed(5)}<small>/ kWh</small></td><td class="price">$${r.winterPeak.toFixed(5)}<small>/ kWh</small></td></tr><tr><td><strong><i class="dot off"></i>Off-peak</strong><small>All other times, including weekends</small></td><td class="price">$${r.summerOff.toFixed(5)}<small>/ kWh</small></td><td class="price">$${r.winterOff.toFixed(5)}<small>/ kWh</small></td></tr><tr><td><strong>Flat rate (R-OO)</strong><small>Opt-out comparison · all day</small></td><td class="price">$${r.summerFlat.toFixed(5)}<small>/ kWh</small></td><td class="price">$${r.winterFlat.toFixed(5)}<small>/ kWh</small></td></tr></tbody></table></div><p class="source-note">Transcribed from your supplied rate image. No effective date was shown. ${READ_ONLY?'Recorded bill charges remain separate from device estimates.':'Editable for future changes; edits recalculate device and solar estimates, while recorded bill charges remain unchanged.'}</p></div><div class="card night-settings"><div class="section-row"><h2>Nighttime hours</h2>${READ_ONLY?'':'<button class="btn" data-action="edit-night">Edit nighttime hours</button>'}</div><p>Winter · ${esc(state.nightHours.winterStart)}–${esc(state.nightHours.winterEnd)} &nbsp; Summer · ${esc(state.nightHours.summerStart)}–${esc(state.nightHours.summerEnd)}</p><p class="subtitle">Shared by devices with Nighttime hours selected.</p></div><div class="split" style="margin-top:20px"><div class="card"><h2>Your weekly time-of-use window</h2><p class="subtitle">Peak pricing runs from 17:00 up to, but not including, 21:00.</p><div class="schedule-grid"><span></span>${Array.from({length:24},(_,h)=>`<span class="hour">${[0,6,12,18,23].includes(h)?h:''}</span>`).join('')}${['M–F','Sa/Su'].map((label,i)=>`<span>${label}</span>${Array.from({length:24},(_,h)=>`<i class="slot ${!i&&h>=17&&h<21?'peak':''}" aria-hidden="true"></i>`).join('')}`).join('')}</div><div class="rate-key"><span><i class="dot"></i>On-peak</span><span><i class="dot off"></i>Off-peak</span></div></div><div class="card"><h2>Good estimates have clear boundaries.</h2><div class="prose"><p>Device schedules price each hour using its day and season, including runs crossing midnight. Grid entries without timing use the midpoint of their possible base energy costs as a single estimate.</p><p>We apply the weekday rule exactly as supplied. Holiday exceptions and tariff effective-date history are not configured. A single 24-hour wall-clock day is used across daylight-saving transitions.</p></div></div></div>`}
